@@ -15,8 +15,8 @@ case "${DATASET}" in
   *) echo "unknown dataset ${DATASET}" >&2; exit 1 ;;
 esac
 
-# effective batch size = NGPU x GRAD_ACCUM = 16
-GRAD_ACCUM=${GRAD_ACCUM:-$((16 / NGPU))}
+# effective batch size = NGPU x GRAD_ACCUM = 32
+GRAD_ACCUM=${GRAD_ACCUM:-$((32 / NGPU))}
 torchrun --nproc_per_node="${NGPU}" scripts/train_qge.py \
   --model-path "${MODEL}" \
   --vision-adapter "${OUT}/stage1/vision_adapter" \
