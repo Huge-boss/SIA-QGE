@@ -13,7 +13,6 @@ import argparse
 import json
 import logging
 import math
-import random
 import sys
 import time
 from pathlib import Path
@@ -27,6 +26,7 @@ from tqdm import tqdm  # noqa: E402
 
 from llava.model.builder import load_pretrained_model  # noqa: E402
 from sia_qge import dist as D  # noqa: E402
+from sia_qge.config import N_MEL  # noqa: E402
 from sia_qge import sia  # noqa: E402
 from sia_qge.data import MelVideoDataset, load_items, unique_videos, unlabeled_music_videos  # noqa: E402
 
@@ -38,8 +38,7 @@ def parse_args():
     p = argparse.ArgumentParser()
     p.add_argument("--model-path", required=True, help="LLaVA-OneVision-Qwen2 checkpoint (XXX/llava-onevision-qwen2-7b-ov)")
     p.add_argument("--data", nargs="+", required=True, metavar="NAME=ROOT",
-                   help="unlabeled videos for alignment. Paper setting: music_unlabeled=XXX/MUSIC-AVQA (all ~9.3k videos of "
-                        "the dataset, no labels). Also accepted: music_avqa / avqa_tsinghua / avsd (unique train-split videos)")
+                   help="unlabeled videos used for alignment: music_unlabeled=XXX/MUSIC-AVQA (all videos of the dataset, no labels)")
     p.add_argument("--output-dir", required=True)
     p.add_argument("--epochs", type=int, default=5)
     p.add_argument("--lr", type=float, default=2e-5)
@@ -48,13 +47,10 @@ def parse_args():
     p.add_argument("--lora-r", type=int, default=64)
     p.add_argument("--lora-alpha", type=int, default=128)
     p.add_argument("--lora-dropout", type=float, default=0.05)
-    p.add_argument("--n-mel", type=int, default=4, help="Mel tiles per video (1 s each)")
     p.add_argument("--ref-videos", type=int, default=32)
     p.add_argument("--ref-frames", type=int, default=8)
     p.add_argument("--batch-size", type=int, default=1, help="videos per GPU per step")
     p.add_argument("--grad-accum", type=int, default=1)
-    p.add_argument("--max-videos-per-dataset", type=int, default=0,
-                   help="debug: sample at most this many videos (seeded) per dataset; 0 = use all (paper setting)")
     p.add_argument("--num-workers", type=int, default=4)
     p.add_argument("--seed", type=int, default=42)
     return p.parse_args()
@@ -71,8 +67,6 @@ def main():
     for spec in args.data:
         name, root = spec.split("=", 1)
         vids = unlabeled_music_videos(root) if name == "music_unlabeled" else sorted(unique_videos(load_items(name, root)), key=lambda v: v["path"])
-        if args.max_videos_per_dataset > 0 and len(vids) > args.max_videos_per_dataset:
-            vids = random.Random(args.seed).sample(vids, args.max_videos_per_dataset)
         log.info("%s: %d videos", name, len(vids))
         videos += vids
     log.info("Stage-1 videos: %d", len(videos))
@@ -102,7 +96,7 @@ def main():
     log.info("trainable LoRA params: %.2fM", sum(p.numel() for p in params) / 1e6)
     opt = torch.optim.AdamW(params, lr=args.lr)  # constant lr, no scheduler / clipping
 
-    ds = MelVideoDataset(videos, args.n_mel)
+    ds = MelVideoDataset(videos, N_MEL)
     sampler = DistributedSampler(ds, world, rank, shuffle=True, seed=args.seed) if world > 1 else None
     dl = DataLoader(ds, batch_size=args.batch_size, shuffle=sampler is None, sampler=sampler,
                     num_workers=args.num_workers, collate_fn=lambda b: b, drop_last=False)

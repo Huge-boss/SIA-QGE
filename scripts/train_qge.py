@@ -28,6 +28,7 @@ from transformers import get_cosine_schedule_with_warmup  # noqa: E402
 
 from llava.model.builder import load_pretrained_model  # noqa: E402
 from sia_qge import dist as D  # noqa: E402
+from sia_qge.config import N_MEL, N_RGB  # noqa: E402
 from sia_qge.data import DATASETS, AVInstructionDataset, collate_instruction, load_items  # noqa: E402
 from sia_qge.lora import attach_llm_lora, save_llm_lora  # noqa: E402
 from sia_qge.qge import attach_qge, save_qge, unwrap  # noqa: E402
@@ -55,11 +56,7 @@ def parse_args():
     p.add_argument("--qge-layers", type=int, nargs="+", default=[16, 20])
     p.add_argument("--qge-inner", type=int, default=256)
     p.add_argument("--qge-heads", type=int, default=8)
-    p.add_argument("--n-rgb", type=int, default=4)
-    p.add_argument("--n-mel", type=int, default=4)
     p.add_argument("--max-length", type=int, default=8192)
-    p.add_argument("--max-samples", type=int, default=0, help="debug: subsample the training set (0 = all)")
-    p.add_argument("--no-grad-checkpoint", action="store_true")
     p.add_argument("--num-workers", type=int, default=4)
     p.add_argument("--seed", type=int, default=42)
     return p.parse_args()
@@ -78,9 +75,8 @@ def main():
     model.to(device)
     model.requires_grad_(False)
     load_vision_adapter(model, args.vision_adapter)             # frozen Mel adapter; RGB bypasses it (asymmetric LoRA)
-    model.set_av_layout(args.n_rgb, args.n_mel)
-    if not args.no_grad_checkpoint:
-        model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+    model.set_av_layout(N_RGB, N_MEL)
+    model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
     peft_model = attach_llm_lora(model, args.lora_r, args.lora_alpha, args.lora_dropout)
     attach_qge(peft_model, args.qge_layers, args.qge_inner, args.qge_heads, device=device)
     host = unwrap(peft_model)
@@ -91,9 +87,9 @@ def main():
         n_lora = sum(p.numel() for n, p in peft_model.named_parameters() if p.requires_grad and "qge" not in n)
         log.info("trainable: LoRA %.1fM + QGE %.2fM", n_lora / 1e6, sum(p.numel() for p in host.qge.parameters()) / 1e6)
 
-    items = load_items(args.dataset, args.data_root, args.max_samples, args.seed)
+    items = load_items(args.dataset, args.data_root)
     log.info("%s training samples: %d", args.dataset, len(items))
-    ds = AVInstructionDataset(items, tokenizer, image_processor, args.n_rgb, args.n_mel)
+    ds = AVInstructionDataset(items, tokenizer, image_processor, N_RGB, N_MEL)
     sampler = DistributedSampler(ds, world, rank, shuffle=True, seed=args.seed) if world > 1 else None
     dl = DataLoader(ds, batch_size=1, shuffle=sampler is None, sampler=sampler, num_workers=args.num_workers,
                     collate_fn=collate_instruction)

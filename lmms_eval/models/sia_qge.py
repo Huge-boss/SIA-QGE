@@ -21,6 +21,7 @@ from lmms_eval.api.registry import register_model
 from llava.mm_utils import tokenizer_image_token
 from llava.model.builder import load_pretrained_model
 from sia_qge.chat import eval_prompt
+from sia_qge.config import N_MEL, N_RGB
 from sia_qge.lora import load_llm_lora
 from sia_qge.mel import video_to_mel_tiles
 from sia_qge.qge import load_qge, unwrap
@@ -37,8 +38,6 @@ class SIAQGE(lmms):
         pretrained: str,
         vision_adapter: str,
         stage2_dir: str,
-        n_rgb: int = 4,
-        n_mel: int = 4,
         max_length: int = 8192,
         batch_size: Optional[int] = 1,
         device: str = "cuda",
@@ -52,7 +51,6 @@ class SIAQGE(lmms):
         self._rank, self._world_size = accelerator.process_index, accelerator.num_processes
         local = accelerator.local_process_index % max(1, torch.cuda.device_count())
         self._device = torch.device(f"cuda:{local}") if torch.cuda.is_available() else torch.device("cpu")
-        self.n_rgb, self.n_mel = int(n_rgb), int(n_mel)
 
         self._tokenizer, model, self._image_processor, _ = load_pretrained_model(
             pretrained, torch_dtype=torch.bfloat16, device=self._device,
@@ -106,8 +104,8 @@ class SIAQGE(lmms):
 
     @torch.inference_mode()
     def _answer(self, video_path: str, context: str, gen_kwargs: dict) -> str:
-        rgb = sample_rgb_frames(video_path, self.n_rgb)
-        mel = video_to_mel_tiles(video_path, self.n_mel)
+        rgb = sample_rgb_frames(video_path, N_RGB)
+        mel = video_to_mel_tiles(video_path, N_MEL)
         pixel = self._image_processor.preprocess(rgb + mel, return_tensors="pt")["pixel_values"]
         pixel = pixel.to(self._device, torch.bfloat16)
         prompt = eval_prompt(self._turns(context))

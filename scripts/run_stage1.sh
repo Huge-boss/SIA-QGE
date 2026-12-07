@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Stage 1: Spectrogram-as-Image Alignment (vision-side LoRA, 5 epochs) on the unlabeled MUSIC-AVQA videos (paper: ~9.3k).
+# Stage 1: Spectrogram-as-Image Alignment (vision-side LoRA, 5 epochs) on the unlabeled MUSIC-AVQA videos.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
@@ -15,4 +15,4 @@ torchrun --nproc_per_node="${NGPU}" scripts/train_sia.py \
   --output-dir "${OUT}/stage1" \
   --epochs 5 --lr 2e-5 --lam 1.0 --beta 0.01 \
   --lora-r 64 --lora-alpha 128 --lora-dropout 0.05 \
-  --n-mel 4 --ref-videos 32 --ref-frames 8
+  --ref-videos 32 --ref-frames 8

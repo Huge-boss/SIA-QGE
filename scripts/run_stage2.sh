@@ -15,7 +15,7 @@ case "${DATASET}" in
   *) echo "unknown dataset ${DATASET}" >&2; exit 1 ;;
 esac
 
-# effective batch = NGPU x grad_accum -> keep NGPU x GRAD_ACCUM = 16 for the paper setting
+# effective batch size = NGPU x GRAD_ACCUM = 16
 GRAD_ACCUM=${GRAD_ACCUM:-$((16 / NGPU))}
 torchrun --nproc_per_node="${NGPU}" scripts/train_qge.py \
   --model-path "${MODEL}" \
@@ -24,5 +24,4 @@ torchrun --nproc_per_node="${NGPU}" scripts/train_qge.py \
   --output-dir "${OUT}/stage2_${DATASET}" \
   --epochs 1 --lr 1e-4 --grad-accum "${GRAD_ACCUM}" --warmup-ratio 0.03 \
   --lora-r 32 --lora-alpha 16 --lora-dropout 0.05 \
-  --qge-layers 16 20 --qge-inner 256 --qge-heads 8 \
-  --n-rgb 4 --n-mel 4
+  --qge-layers 16 20 --qge-inner 256 --qge-heads 8

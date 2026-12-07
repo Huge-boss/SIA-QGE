@@ -26,6 +26,6 @@ esac
 
 accelerate launch --num_processes "${NGPU}" -m lmms_eval \
   --model sia_qge \
-  --model_args "pretrained=${MODEL},vision_adapter=${OUT}/stage1/vision_adapter,stage2_dir=${OUT}/stage2_${DATASET},n_rgb=4,n_mel=4" \
+  --model_args "pretrained=${MODEL},vision_adapter=${OUT}/stage1/vision_adapter,stage2_dir=${OUT}/stage2_${DATASET}" \
   --tasks "${TASK}" --batch_size 1 \
   --output_path "${OUT}/results/${DATASET}" --log_samples

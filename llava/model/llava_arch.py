@@ -17,7 +17,7 @@ Compared with upstream LLaVA-NeXT this file only keeps the *video* path:
 
 * every sample is one video = ``n_rgb`` RGB frames followed by ``n_mel`` Mel-spectrogram tiles (``set_av_layout``);
 * all frames go through the same frozen SigLIP tower and the shared frozen projector. With the asymmetric LoRA of SIA the
-  Mel tiles use the vision adapter while RGB frames bypass it (``sia_rgb_uses_adapter = False``, the default);
+  Mel tiles use the vision adapter while RGB frames bypass it (asymmetric LoRA);
 * each frame is 2x2 average/bilinear pooled from 27x27=729 to 14x14=196 tokens and one ``image_newline`` token is
   appended to the whole video (LLaVA-OV ``one_token`` layout);
 * the positions of the RGB block, the Mel block and the question tokens are recorded in ``self.qge_spans`` so that the
@@ -57,8 +57,6 @@ class LlavaMetaModel:
 class LlavaMetaForCausalLM(ABC):
     # (n_rgb, n_mel) of the video(s) of the next forward pass; a list gives one entry per sample.
     av_layout = None
-    # Paper setting: asymmetric LoRA -> the Stage-1 vision adapter only acts on Mel tiles.
-    sia_rgb_uses_adapter = False
 
     @abstractmethod
     def get_model(self):
@@ -109,12 +107,12 @@ class LlavaMetaForCausalLM(ABC):
         """``frames [F,3,H,W]`` (RGB first, then Mel) -> projected tokens ``[F, 729, D]`` (no grad: vision + projector frozen)."""
         tower = self.get_vision_tower()
         peft = getattr(tower, "vision_tower", None)
-        asym = (not self.sia_rgb_uses_adapter) and hasattr(peft, "disable_adapter") and 0 < n_rgb < frames.shape[0]
+        asym = hasattr(peft, "disable_adapter") and 0 < n_rgb < frames.shape[0]
         if asym:  # RGB: frozen SigLIP; Mel: SigLIP + Stage-1 asymmetric LoRA
             with peft.disable_adapter():
                 rgb = self._siglip_chunks(frames[:n_rgb])
             feats = torch.cat([rgb, self._siglip_chunks(frames[n_rgb:])], dim=0)
-        elif hasattr(peft, "disable_adapter") and not self.sia_rgb_uses_adapter and n_rgb >= frames.shape[0]:
+        elif hasattr(peft, "disable_adapter") and n_rgb >= frames.shape[0]:
             with peft.disable_adapter():  # RGB-only input: never apply the Mel adapter
                 feats = self._siglip_chunks(frames)
         else:
