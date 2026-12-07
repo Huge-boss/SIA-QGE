@@ -1,0 +1,27 @@
+task: "music_avqa_test"
+test_split: test
+metric_list:
+  - metric: music_avqa_accuracy
+    aggregation: !function utils.music_avqa_aggregate_results
+    higher_is_better: true
+
+dataset_path: json
+dataset_kwargs:
+  data_files:
+    # export MUSIC_AVQA_ROOT=XXX/MUSIC-AVQA
+    test: ${MUSIC_AVQA_ROOT}/data/json_update/avqa-test.json
+  token: True
+output_type: generate_until
+doc_to_visual: !function utils.music_avqa_doc_to_visual
+doc_to_text: !function utils.music_avqa_doc_to_text
+doc_to_target: !function utils.music_avqa_doc_to_target
+process_results: !function utils.music_avqa_process_results
+generation_kwargs:
+  max_new_tokens: 16
+  temperature: 0
+  do_sample: false
+  until:
+    - "<|im_end|>"
+metadata:
+  version: 1.0
+  task_type: video

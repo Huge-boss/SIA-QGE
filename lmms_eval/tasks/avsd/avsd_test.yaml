@@ -1,0 +1,26 @@
+task: "avsd_test"
+test_split: test
+metric_list:
+  - metric: avsd_cider
+    aggregation: !function utils.avsd_aggregate_cider
+    higher_is_better: true
+dataset_path: json
+dataset_kwargs:
+  data_files:
+    # produced by scripts/prepare_avsd_eval.py ; export AVSD_EVAL_JSON=XXX/AVSD/annotations/avsd_official_test_multiturn.json
+    test: ${AVSD_EVAL_JSON}
+  token: True
+output_type: generate_until
+doc_to_visual: !function utils.avsd_doc_to_visual
+doc_to_text: !function utils.avsd_doc_to_text
+doc_to_target: !function utils.avsd_doc_to_target
+process_results: !function utils.avsd_process_results
+generation_kwargs:
+  max_new_tokens: 64
+  temperature: 0
+  do_sample: false
+  until:
+    - "<|im_end|>"
+metadata:
+  version: 1.0
+  task_type: video

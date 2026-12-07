@@ -1,0 +1,27 @@
+task: "avqa_tsinghua_val"
+test_split: test
+metric_list:
+  - metric: avqa_tsinghua_accuracy
+    aggregation: !function utils.avqa_tsinghua_aggregate_results
+    higher_is_better: true
+
+dataset_path: json
+dataset_kwargs:
+  data_files:
+    # produced by scripts/prepare_tsinghua_eval.py ; export AVQA_TSINGHUA_EVAL_JSON=XXX/AVQA-Tsinghua/val_eval.json
+    test: ${AVQA_TSINGHUA_EVAL_JSON}
+  token: True
+output_type: generate_until
+doc_to_visual: !function utils.avqa_tsinghua_doc_to_visual
+doc_to_text: !function utils.avqa_tsinghua_doc_to_text
+doc_to_target: !function utils.avqa_tsinghua_doc_to_target
+process_results: !function utils.avqa_tsinghua_process_results
+generation_kwargs:
+  max_new_tokens: 8
+  temperature: 0
+  do_sample: false
+  until:
+    - "<|im_end|>"
+metadata:
+  version: 1.0
+  task_type: video

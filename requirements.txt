@@ -1,0 +1,24 @@
+torch>=2.1
+transformers==4.41.2
+peft==0.11.1
+accelerate>=0.30
+safetensors
+numpy
+pillow
+tqdm
+decord          # video decoding (PyAV is used as a fallback)
+av
+torchaudio      # mel-spectrogram front-end
+# ffmpeg must be on PATH (audio extraction)
+
+# evaluation (lmms_eval is vendored in this repo; these are its runtime deps)
+datasets
+evaluate
+loguru
+pyyaml
+jsonlines
+sqlitedict
+pytablewriter
+word2number
+pycocotools
+pycocoevalcap   # AVSD CIDEr (needs Java for the PTB tokenizer)
